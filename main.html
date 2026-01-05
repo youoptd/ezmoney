@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧記帳本 MVP</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+   
+    <!-- 設定 Tailwind 字體 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#3b82f6',
+                        success: '#10b981',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+
+
+    <style>
+        body {
+            /* 基底色：極淺的灰藍色，比純白更有質感 */
+            background-color: #f8fafc;
+           
+            /* 背景光暈效果 */
+            background-image:
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(239, 68, 68, 0.05) 0px, transparent 40%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(245, 158, 11, 0.05) 0px, transparent 40%);
+           
+            /* 讓背景固定 */
+            background-attachment: fixed;
+            background-size: cover;
+        }
+
+
+        /* 自定義捲軸樣式 */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(241, 245, 249, 0.5);
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+       
+        /* Toast 通知動畫 */
+        #toast-container {
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        }
+        .toast-show {
+            transform: translateY(0) !important;
+            opacity: 1 !important;
+        }
+        .toast-hide {
+            transform: translateY(20px);
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="font-sans text-gray-800 antialiased min-h-screen flex flex-col relative">
+
+
+    <!-- 頂部導航 -->
+    <nav class="bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-40 transition-all duration-300">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="bg-primary/10 p-2 rounded-lg">
+                        <svg class="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <span class="ml-3 text-xl font-bold text-gray-800 tracking-tight">智慧記帳本</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <span id="auth-status" class="text-xs text-gray-500 bg-gray-100/80 px-3 py-1.5 rounded-full font-medium shadow-sm border border-gray-100 cursor-help" onclick="document.getElementById('setup-guide').classList.remove('hidden')">檢查中...</span>
+                    <button onclick="document.getElementById('setup-guide').classList.remove('hidden')" class="text-gray-400 hover:text-primary transition-colors p-2 rounded-full hover:bg-gray-100" title="資料庫設定">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow container max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-0">
+       
+        <!-- 儀表板區域 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- 本月收入 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 border-t-4 border-success hover:shadow-md transition-shadow duration-300">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-sm font-semibold text-gray-400 uppercase tracking-wider">本月收入</p>
+                        <p class="mt-2 text-3xl font-bold text-gray-800 tracking-tight" id="dash-income">$0</p>
+                    </div>
+                    <div class="p-2 bg-green-50 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <!-- 本月支出 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 border-t-4 border-danger hover:shadow-md transition-shadow duration-300">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-sm font-semibold text-gray-400 uppercase tracking-wider">本月支出</p>
+                        <p class="mt-2 text-3xl font-bold text-gray-800 tracking-tight" id="dash-expense">$0</p>
+                    </div>
+                    <div class="p-2 bg-red-50 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <!-- 本月結餘 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 border-t-4 border-primary hover:shadow-md transition-shadow duration-300">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-sm font-semibold text-gray-400 uppercase tracking-wider">本月淨盈餘</p>
+                        <p class="mt-2 text-3xl font-bold text-gray-800 tracking-tight" id="dash-surplus">$0</p>
+                    </div>
+                    <div class="p-2 bg-blue-50 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- 智慧提醒與新增區 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+           
+            <!-- 左側：新增記帳表單 -->
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+                <div class="bg-white px-6 py-5 border-b border-gray-100 flex justify-between items-center">
+                    <div class="flex items-center space-x-2">
+                        <div class="h-8 w-1 bg-primary rounded-full"></div>
+                        <h2 class="text-lg font-bold text-gray-800">新增一筆紀錄</h2>
+                    </div>
+                    <span class="text-xs text-gray-400 font-medium bg-gray-50 px-2 py-1 rounded" id="current-date-display"></span>
+                </div>
+                <div class="p-6">
+                    <form id="record-form" class="space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <!-- 收支類型 -->
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-600 mb-2">類型</label>
+                                <div class="flex rounded-lg shadow-sm" role="group">
+                                    <button type="button" class="type-btn flex-1 px-4 py-2.5 text-sm font-medium text-white bg-danger rounded-l-lg border border-danger hover:bg-red-600 focus:z-10 focus:ring-2 focus:ring-red-500 focus:text-white transition-all shadow-inner" data-value="expense" onclick="selectType('expense')">
+                                        支出
+                                    </button>
+                                    <button type="button" class="type-btn flex-1 px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-50 border-t border-b border-r border-gray-200 rounded-r-lg hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-green-500 transition-all" data-value="income" onclick="selectType('income')">
+                                        收入
+                                    </button>
+                                </div>
+                                <input type="hidden" id="type" name="type" value="expense">
+                            </div>
+
+
+                            <!-- 日期 -->
+                            <div>
+                                <label for="date" class="block text-sm font-semibold text-gray-600 mb-2">日期</label>
+                                <input type="date" id="date" required class="block w-full rounded-lg border-gray-200 bg-gray-50 shadow-sm focus:border-primary focus:ring focus:ring-primary focus:ring-opacity-50 p-2.5 border transition-colors hover:bg-white">
+                            </div>
+                        </div>
+
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <!-- 類別 -->
+                            <div>
+                                <div class="flex justify-between items-center mb-2">
+                                    <label for="category" class="block text-sm font-semibold text-gray-600">分類</label>
+                                    <button type="button" onclick="openAddCategoryModal()" class="text-xs text-primary hover:text-white hover:bg-primary font-medium flex items-center bg-blue-50 px-2 py-1 rounded-md transition-all duration-200">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                                            <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                                        </svg>
+                                        新增分類
+                                    </button>
+                                </div>
+                                <div class="relative">
+                                    <select id="category" class="block w-full rounded-lg border-gray-200 bg-gray-50 shadow-sm focus:border-primary focus:ring focus:ring-primary focus:ring-opacity-50 p-2.5 border appearance-none transition-colors hover:bg-white">
+                                        <!-- JS 動態生成 -->
+                                    </select>
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <!-- 金額 -->
+                            <div>
+                                <label for="amount" class="block text-sm font-semibold text-gray-600 mb-2">金額 (TWD)</label>
+                                <div class="relative rounded-md shadow-sm">
+                                    <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                        <span class="text-gray-400 sm:text-sm">$</span>
+                                    </div>
+                                    <input type="number" name="amount" id="amount" required min="1" class="block w-full rounded-lg border-gray-200 bg-gray-50 pl-7 focus:border-primary focus:ring focus:ring-primary focus:ring-opacity-50 p-2.5 border transition-colors hover:bg-white placeholder-gray-300 font-medium" placeholder="0">
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <!-- 備註 -->
+                        <div>
+                            <label for="description" class="block text-sm font-semibold text-gray-600 mb-2">備註 (選填)</label>
+                            <input type="text" id="description" class="block w-full rounded-lg border-gray-200 bg-gray-50 shadow-sm focus:border-primary focus:ring focus:ring-primary focus:ring-opacity-50 p-2.5 border transition-colors hover:bg-white placeholder-gray-300" placeholder="例如：午餐、股票配息...">
+                        </div>
+
+
+                        <div class="pt-2">
+                            <button type="submit" id="submit-btn" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-lg shadow-gray-200 text-sm font-bold text-white bg-gray-800 hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition-all transform active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+                                儲存紀錄
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+
+            <!-- 右側：智慧提醒與統計摘要 -->
+            <div class="space-y-6">
+               
+                <!-- 消費習慣提醒 -->
+                <div id="habit-alert-box" class="hidden bg-yellow-50/80 backdrop-blur-sm border border-yellow-100 rounded-2xl p-5 shadow-sm relative overflow-hidden">
+                    <div class="absolute top-0 right-0 -mt-2 -mr-2 w-16 h-16 bg-yellow-400 rounded-full opacity-10 blur-xl"></div>
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <div class="bg-yellow-100 p-2 rounded-full">
+                                <svg class="h-5 w-5 text-yellow-600" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-bold text-yellow-800">消費習慣提醒</h3>
+                            <div class="mt-2 text-sm text-yellow-700 space-y-2" id="habit-alert-content">
+                                <!-- JS 插入提醒 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- 快速統計卡片 -->
+                <div class="bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+                    <div class="bg-gradient-to-r from-indigo-50 to-white px-6 py-4 border-b border-gray-100">
+                        <h3 class="font-bold text-indigo-900 flex items-center">
+                            <svg class="w-4 h-4 mr-2 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                            財務分析報告
+                        </h3>
+                    </div>
+                    <div class="p-5 space-y-5">
+                        <!-- 本週重點 -->
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">本週支出前三名</p>
+                            <ul id="weekly-top-3" class="space-y-3">
+                                <li class="text-gray-400 italic text-xs">尚無資料</li>
+                            </ul>
+                        </div>
+                        <div class="border-t border-gray-50"></div>
+                        <!-- 本月重點 -->
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">本月支出前三名</p>
+                            <ul id="monthly-top-3" class="space-y-3">
+                                <li class="text-gray-400 italic text-xs">尚無資料</li>
+                            </ul>
+                        </div>
+                        <div class="border-t border-gray-50 pt-1"></div>
+                        <!-- 年度總覽 -->
+                        <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg">
+                            <span class="text-xs font-semibold text-gray-500 uppercase">今年度總支出</span>
+                            <span class="font-bold text-gray-800 text-lg" id="yearly-expense-total">$0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- 交易列表 -->
+        <div class="bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+            <div class="bg-white px-6 py-5 border-b border-gray-100 flex items-center space-x-2">
+                <div class="h-6 w-1 bg-gray-300 rounded-full"></div>
+                <h2 class="text-lg font-bold text-gray-800">最近交易紀錄</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <div class="min-w-full inline-block align-middle">
+                    <div class="">
+                        <div class="max-h-[500px] overflow-y-auto custom-scrollbar">
+                            <table class="min-w-full divide-y divide-gray-100">
+                                <thead class="bg-gray-50/50 sticky top-0 z-10 backdrop-blur-sm">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">日期</th>
+                                        <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">類別</th>
+                                        <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">備註</th>
+                                        <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">金額</th>
+                                        <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="records-table-body" class="bg-white divide-y divide-gray-50">
+                                    <!-- JS 插入資料 -->
+                                    <tr>
+                                        <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                                            正在載入資料...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+    </main>
+
+
+    <footer class="bg-white/80 backdrop-blur-sm border-t border-gray-200 mt-auto">
+        <div class="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+            <p class="text-center text-sm text-gray-400">
+                © 2026 Personal Finance MVP.
+            </p>
+        </div>
+    </footer>
+
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div id="toast-content" class="bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-3">
+            <span id="toast-icon"></span>
+            <span id="toast-message" class="text-sm font-medium"></span>
+        </div>
+    </div>
+
+
+    <!-- Tutorial / Welcome Modal (New) -->
+    <div id="tutorial-modal" class="fixed inset-0 z-[70] bg-gray-900 bg-opacity-90 flex hidden items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden transform transition-all border border-white/20">
+            <div class="relative bg-gradient-to-br from-indigo-600 to-purple-700 px-8 py-10 text-center">
+                <div class="absolute top-0 right-0 -mt-10 -mr-10 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+                <h2 class="relative text-3xl font-extrabold text-white tracking-tight mb-2">
+                    歡迎使用智慧記帳本
+                </h2>
+                <p class="relative text-indigo-100 text-lg">簡單、直覺，掌握您的每一筆收支</p>
+            </div>
+           
+            <div class="p-8 space-y-8">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Feature 1 -->
+                    <div class="flex flex-col items-center text-center space-y-3">
+                        <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center mb-1">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        </div>
+                        <h4 class="font-bold text-gray-800">輕鬆記帳</h4>
+                        <p class="text-sm text-gray-500 leading-relaxed">快速切換收入與支出，支援自訂分類，紀錄生活點滴。</p>
+                    </div>
+                    <!-- Feature 2 -->
+                    <div class="flex flex-col items-center text-center space-y-3">
+                        <div class="w-12 h-12 bg-green-100 text-green-600 rounded-xl flex items-center justify-center mb-1">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                        </div>
+                        <h4 class="font-bold text-gray-800">財務分析</h4>
+                        <p class="text-sm text-gray-500 leading-relaxed">自動統計月結餘與消費排行，智慧提醒您的理財習慣。</p>
+                    </div>
+                    <!-- Feature 3 -->
+                    <div class="flex flex-col items-center text-center space-y-3">
+                        <div class="w-12 h-12 bg-purple-100 text-purple-600 rounded-xl flex items-center justify-center mb-1">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>
+                        </div>
+                        <h4 class="font-bold text-gray-800">雙模式儲存</h4>
+                        <p class="text-sm text-gray-500 leading-relaxed">預設使用本機儲存，隨時可至右上角設定連結雲端同步。</p>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="bg-gray-50 px-8 py-5 border-t border-gray-100 flex justify-center">
+                <button onclick="closeTutorial()" class="w-full sm:w-auto px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 transition-all transform active:scale-[0.98]">
+                    開始使用
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Setup Guide Modal (Settings) -->
+    <div id="setup-guide" class="fixed inset-0 z-[60] bg-gray-900 bg-opacity-80 flex hidden items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden transform transition-all">
+            <div class="bg-gray-50 px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-800 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    資料庫設定
+                </h3>
+                <button onclick="document.getElementById('setup-guide').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex items-center space-x-3 mb-4 p-3 bg-blue-50 text-blue-700 rounded-lg text-sm">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span>目前使用 <strong>本機模式 (Local Mode)</strong>，資料僅儲存於此瀏覽器。如需跨裝置同步，請連結 Firebase。</span>
+                </div>
+               
+                <h4 class="font-bold text-gray-700 text-sm uppercase tracking-wide">如何連結雲端 (Firebase)？</h4>
+                <ol class="list-decimal list-inside space-y-3 text-sm text-gray-600 border-l-2 border-gray-100 pl-4">
+                    <li>前往 <a href="https://console.firebase.google.com/" target="_blank" class="text-primary hover:underline font-medium">Firebase Console</a> 建立專案。</li>
+                    <li>新增 Web 應用程式 (<code>&lt;/&gt;</code>) 並複製 <code>firebaseConfig</code>。</li>
+                    <li>開啟此網頁原始碼，搜尋 <code class="bg-gray-100 px-1 rounded font-mono text-gray-800">const myConfig</code>。</li>
+                    <li>將設定內容填入該大括號 <code class="font-mono">{ ... }</code> 中。</li>
+                    <li>儲存後重新整理，系統將自動切換為雲端模式。</li>
+                </ol>
+            </div>
+            <div class="bg-gray-50 px-6 py-3 flex justify-end">
+                <button onclick="document.getElementById('setup-guide').classList.add('hidden')" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                    關閉
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Custom Modal for Adding Category -->
+    <div id="category-modal" class="fixed inset-0 z-50 overflow-auto bg-gray-900/40 backdrop-blur-sm flex hidden items-center justify-center transition-all">
+        <div class="relative p-8 bg-white w-full max-w-md m-auto flex-col flex rounded-2xl shadow-2xl transform transition-all scale-100 border border-gray-100">
+            <h3 class="text-xl font-bold text-gray-800 mb-2">新增自訂分類</h3>
+            <p class="text-sm text-gray-500 mb-6">將新增至目前的 <span id="modal-type-text" class="font-bold text-gray-800 bg-gray-100 px-2 py-0.5 rounded">支出</span> 分類中。</p>
+           
+            <div class="mb-6">
+                <label for="new-category-name" class="block text-sm font-bold text-gray-700 mb-2">分類名稱</label>
+                <input type="text" id="new-category-name" class="block w-full rounded-xl border-gray-200 bg-gray-50 shadow-inner focus:border-primary focus:ring focus:ring-primary focus:ring-opacity-50 p-3 border transition-all" placeholder="例如：健身、寵物...">
+            </div>
+
+
+            <div class="flex items-center justify-end space-x-3">
+                <button onclick="closeModal('category-modal')" class="px-5 py-2.5 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl text-sm font-bold transition-colors">
+                    取消
+                </button>
+                <button onclick="saveNewCategory()" class="px-5 py-2.5 text-white bg-primary hover:bg-blue-600 rounded-xl text-sm font-bold shadow-lg shadow-blue-200 transition-colors">
+                    確認新增
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- General Confirmation Modal (replaces window.confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 overflow-auto bg-gray-900/40 backdrop-blur-sm flex hidden items-center justify-center">
+        <div class="relative p-6 bg-white w-full max-w-sm m-auto flex-col flex rounded-2xl shadow-2xl border border-gray-100">
+            <div class="text-center">
+                <div class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-red-50 mb-4">
+                    <svg class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl leading-6 font-bold text-gray-900" id="confirm-title">確定刪除？</h3>
+                <div class="mt-2">
+                    <p class="text-sm text-gray-500" id="confirm-message">刪除後將無法復原，請確認是否繼續。</p>
+                </div>
+            </div>
+            <div class="mt-6 flex space-x-3">
+                <button id="confirm-cancel-btn" class="flex-1 px-4 py-2.5 bg-white border border-gray-200 rounded-xl shadow-sm text-sm font-bold text-gray-700 hover:bg-gray-50 focus:outline-none hover:border-gray-300 transition-colors">
+                    取消
+                </button>
+                <button id="confirm-ok-btn" class="flex-1 px-4 py-2.5 bg-red-500 border border-transparent rounded-xl shadow-md text-sm font-bold text-white hover:bg-red-600 focus:outline-none shadow-red-200 transition-colors">
+                    刪除
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase SDK & App Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+
+        // ===============================================================
+        // ⚠️【Firebase 設定區】
+        // 若要啟用雲端同步，請將 Firebase Console 的設定填入下方
+        // ===============================================================
+        const myConfig = {
+            // apiKey: "...",
+            // authDomain: "...",
+            // ...
+        };
+        // ===============================================================
+
+
+        // 應用程式狀態
+        let appMode = 'local'; // 'local' or 'firebase'
+        let app, auth, db;
+        let currentUser = null;
+       
+        let records = []; // 當前資料
+        let userCustomCategories = [];
+
+
+        // --- 初始化邏輯 ---
+        function initApp() {
+            let firebaseConfig = {};
+           
+            // 嘗試讀取設定
+            if (typeof __firebase_config !== 'undefined' && Object.keys(JSON.parse(__firebase_config)).length > 0) {
+                firebaseConfig = JSON.parse(__firebase_config);
+            } else {
+                firebaseConfig = myConfig;
+            }
+
+
+            // 判斷模式
+            if (Object.keys(firebaseConfig).length > 0 && firebaseConfig.apiKey) {
+                try {
+                    app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+                    appMode = 'firebase';
+                    initFirebaseAuth();
+                } catch (e) {
+                    console.error("Firebase init failed, falling back to local:", e);
+                    initLocalMode();
+                }
+            } else {
+                initLocalMode();
+            }
+        }
+
+
+        // --- 本機模式初始化 ---
+        function initLocalMode() {
+            appMode = 'local';
+            updateAuthStatusUI(false);
+            // 本機模式不特別跳 Toast，只在首次教學時說明
+            // showToast("已啟用本機試用模式", "success");
+           
+            // 載入 LocalStorage 資料
+            loadLocalData();
+        }
+
+
+        // --- Firebase 模式初始化 ---
+        async function initFirebaseAuth() {
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUser = user;
+                    updateAuthStatusUI(true);
+                    startFirebaseListening();
+                } else {
+                    currentUser = null;
+                    // 嘗試登入
+                    signInAnonymously(auth).catch(e => {
+                        console.error("Auth failed:", e);
+                        showToast("雲端連線失敗，切換回本機模式", "error");
+                        initLocalMode();
+                    });
+                }
+            });
+        }
+
+
+        // --- UI 更新 ---
+        function updateAuthStatusUI(isFirebase) {
+            const statusEl = document.getElementById('auth-status');
+            if (isFirebase) {
+                statusEl.textContent = "已連線雲端";
+                statusEl.className = "text-xs text-green-600 bg-green-100 px-3 py-1.5 rounded-full font-medium shadow-sm border border-green-200 cursor-help";
+            } else {
+                statusEl.textContent = "本機模式";
+                statusEl.className = "text-xs text-gray-600 bg-gray-200 px-3 py-1.5 rounded-full font-medium shadow-sm border border-gray-300 cursor-help";
+            }
+        }
+
+
+        // --- 資料層抽象化 (Data Layer Abstraction) ---
+
+
+        function loadLocalData() {
+            // 讀取紀錄
+            const storedRecords = localStorage.getItem('ft_records');
+            if (storedRecords) {
+                records = JSON.parse(storedRecords);
+            } else {
+                records = [];
+            }
+           
+            // 讀取分類
+            const storedCats = localStorage.getItem('ft_categories');
+            if (storedCats) {
+                userCustomCategories = JSON.parse(storedCats);
+            } else {
+                userCustomCategories = [];
+            }
+
+
+            // 渲染
+            refreshUI();
+        }
+
+
+        function startFirebaseListening() {
+            if (!currentUser || !db) return;
+           
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app';
+           
+            // 監聽紀錄
+            const recordsRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'records');
+            const q = query(recordsRef);
+           
+            onSnapshot(q, (snapshot) => {
+                records = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                refreshUI();
+            });
+
+
+            // 監聽分類
+            const categoriesRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'categories');
+            onSnapshot(categoriesRef, (snapshot) => {
+                userCustomCategories = snapshot.docs.map(doc => doc.data());
+                refreshUI(); // 更新下拉選單
+            });
+        }
+
+
+        async function addDataRecord(data) {
+            if (appMode === 'firebase') {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app';
+                await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'records'), data);
+            } else {
+                // 本機模式
+                const newRecord = { ...data, id: 'local_' + Date.now() };
+                records.push(newRecord);
+                localStorage.setItem('ft_records', JSON.stringify(records));
+                refreshUI();
+            }
+        }
+
+
+        async function deleteDataRecord(id) {
+            if (appMode === 'firebase') {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app';
+                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'records', id));
+            } else {
+                // 本機模式
+                records = records.filter(r => r.id !== id);
+                localStorage.setItem('ft_records', JSON.stringify(records));
+                refreshUI();
+            }
+        }
+
+
+        async function addDataCategory(data) {
+            if (appMode === 'firebase') {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app';
+                await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'categories'), data);
+            } else {
+                userCustomCategories.push(data);
+                localStorage.setItem('ft_categories', JSON.stringify(userCustomCategories));
+                refreshUI(); // 主要是為了更新下拉選單
+            }
+        }
+
+
+        // --- 核心邏輯整合 ---
+
+
+        function refreshUI() {
+            // 排序
+            records.sort((a, b) => {
+                if (b.date !== a.date) return b.date.localeCompare(a.date);
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+
+            renderTable(records);
+            updateDashboard(records);
+            analyzeHabits(records);
+            generateReports(records);
+           
+            // 更新分類選單 (如果當前有選中的話保持選中狀態略微複雜，這裡簡單重繪)
+            const currentType = document.getElementById('type').value;
+            renderCategoryOptions(currentType);
+        }
+
+
+        // --- 介面事件綁定 ---
+
+
+        window.addEventListener('load', () => {
+            initApp();
+            document.getElementById('date').valueAsDate = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('current-date-display').textContent = new Date().toLocaleDateString('zh-TW', options);
+
+
+            // --- 新增：新手教學判斷邏輯 ---
+            const hasSeenTutorial = localStorage.getItem('ft_has_seen_tutorial');
+            if (!hasSeenTutorial) {
+                document.getElementById('tutorial-modal').classList.remove('hidden');
+            }
+        });
+
+
+        // 關閉教學視窗
+        window.closeTutorial = () => {
+            document.getElementById('tutorial-modal').classList.add('hidden');
+            localStorage.setItem('ft_has_seen_tutorial', 'true');
+        };
+
+
+        // 表單提交
+        document.getElementById('record-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+           
+            // 鎖定按鈕
+            const btn = document.getElementById('submit-btn');
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "儲存中...";
+
+
+            try {
+                const type = document.getElementById('type').value;
+                const amount = parseFloat(document.getElementById('amount').value);
+                const date = document.getElementById('date').value;
+                const categoryId = document.getElementById('category').value;
+               
+                // 找分類名稱
+                const allCats = [...(DEFAULT_CATEGORIES[type] || []), ...userCustomCategories];
+                const foundCat = allCats.find(c => c.id === categoryId);
+                const categoryName = foundCat ? foundCat.name : categoryId;
+                const description = document.getElementById('description').value;
+
+
+                await addDataRecord({
+                    type, amount, date, categoryId, categoryName, description, createdAt: Date.now()
+                });
+
+
+                // 重置
+                const currentDate = document.getElementById('date').value;
+                e.target.reset();
+                document.getElementById('date').value = currentDate;
+                document.getElementById('type').value = type;
+                window.selectType(type);
+               
+                showToast("儲存成功！");
+            } catch (err) {
+                console.error(err);
+                showToast("儲存失敗", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        });
+
+
+        // 刪除
+        window.deleteRecord = (id) => {
+            window.confirmDelete(async () => {
+                try {
+                    await deleteDataRecord(id);
+                    showToast("紀錄已刪除");
+                } catch(e) {
+                    showToast("刪除失敗", "error");
+                }
+            });
+        };
+
+
+        // 新增分類
+        window.saveNewCategory = async () => {
+            const name = document.getElementById('new-category-name').value.trim();
+            if (!name) { showToast("請輸入名稱", "error"); return; }
+           
+            const type = document.getElementById('type').value;
+            const newId = (appMode === 'local' ? 'loc_cat_' : 'cat_') + Date.now();
+           
+            try {
+                await addDataCategory({
+                    id: newId, name, type, createdAt: Date.now()
+                });
+               
+                // 記住選擇
+                sessionStorage.setItem('lastAddedCategoryId', newId);
+                closeModal('category-modal');
+                showToast("分類新增成功");
+            } catch(e) {
+                showToast("新增失敗", "error");
+            }
+        };
+
+
+        // --- 輔助函式 (UI Rendering) ---
+        // (保持原有的 UI 渲染函式不變，僅微調以適應新架構)
+
+
+        const DEFAULT_CATEGORIES = {
+            expense: [
+                { id: 'food', name: '🍱 餐飲' },
+                { id: 'transport', name: '🚗 交通' },
+                { id: 'rent', name: '🏠 房租/住宿' },
+                { id: 'utilities', name: '💡 水電瓦斯' },
+                { id: 'entertainment', name: '🎬 娛樂' },
+                { id: 'shopping', name: '🛍️ 購物' },
+                { id: 'medical', name: '💊 醫療' },
+                { id: 'education', name: '📚 教育' },
+                { id: 'other_exp', name: '💸 其他支出' }
+            ],
+            income: [
+                { id: 'salary', name: '💰 薪水' },
+                { id: 'investment', name: '📈 投資' },
+                { id: 'bonus', name: '🎁 獎金/禮金' },
+                { id: 'parttime', name: '🕒 兼職' },
+                { id: 'other_inc', name: '💵 其他收入' }
+            ]
+        };
+
+
+        window.selectType = (type) => {
+            document.getElementById('type').value = type;
+            renderCategoryOptions(type);
+            updateTypeBtnStyles(type);
+        };
+
+
+        function updateTypeBtnStyles(type) {
+            const btns = document.querySelectorAll('.type-btn');
+            btns.forEach(btn => {
+                if (btn.dataset.value === type) {
+                    if(type === 'expense') {
+                        btn.className = 'type-btn flex-1 px-4 py-2.5 text-sm font-medium text-white bg-danger rounded-l-lg border border-danger hover:bg-red-600 focus:z-10 transition-all shadow-inner';
+                        btn.nextElementSibling.className = 'type-btn flex-1 px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-50 border-t border-b border-r border-gray-200 rounded-r-lg hover:bg-gray-100 transition-all';
+                    } else {
+                        btn.className = 'type-btn flex-1 px-4 py-2.5 text-sm font-medium text-white bg-success rounded-r-lg border border-success hover:bg-green-600 focus:z-10 transition-all shadow-inner';
+                        btn.previousElementSibling.className = 'type-btn flex-1 px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-50 border-t border-b border-l border-gray-200 rounded-l-lg hover:bg-gray-100 transition-all';
+                    }
+                }
+            });
+        }
+
+
+        function renderCategoryOptions(type) {
+            const select = document.getElementById('category');
+            select.innerHTML = '';
+           
+            const defaults = DEFAULT_CATEGORIES[type] || [];
+            const customs = userCustomCategories.filter(c => c.type === type);
+            const allCategories = [...defaults, ...customs];
+
+
+            allCategories.forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat.id;
+                option.textContent = cat.name;
+                select.appendChild(option);
+            });
+           
+            const lastAddedId = sessionStorage.getItem('lastAddedCategoryId');
+            if (lastAddedId) {
+                if (allCategories.some(c => c.id === lastAddedId)) {
+                    select.value = lastAddedId;
+                    sessionStorage.removeItem('lastAddedCategoryId');
+                }
+            }
+        }
+
+
+        // Modal Helpers
+        window.openAddCategoryModal = () => {
+            const type = document.getElementById('type').value;
+            document.getElementById('modal-type-text').textContent = type === 'expense' ? '支出' : '收入';
+            document.getElementById('new-category-name').value = '';
+            document.getElementById('category-modal').classList.remove('hidden');
+        };
+        window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
+
+
+        // Confirm Modal
+        let deleteCallback = null;
+        window.confirmDelete = (cb) => {
+            deleteCallback = cb;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        };
+        document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            deleteCallback = null;
+        });
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (deleteCallback) deleteCallback();
+            document.getElementById('confirm-modal').classList.add('hidden');
+            deleteCallback = null;
+        });
+
+
+        // Toast
+        window.showToast = (message, type = 'success') => {
+            const container = document.getElementById('toast-container');
+            const content = document.getElementById('toast-content');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+
+
+            msgEl.textContent = message;
+            if (type === 'error') {
+                content.className = "bg-red-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-3";
+                iconEl.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>';
+            } else {
+                content.className = "bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-3";
+                iconEl.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+            }
+            container.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+            setTimeout(() => container.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none'), 3000);
+        };
+
+
+        // Render Functions (Standard)
+        function renderTable(data) {
+            const tbody = document.getElementById('records-table-body');
+            tbody.innerHTML = '';
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-gray-400">尚無交易紀錄，開始記帳吧！</td></tr>`;
+                return;
+            }
+            data.forEach(r => {
+                const isExp = r.type === 'expense';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-colors group';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-medium">${r.date}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-bold">
+                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full ${isExp ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}">${r.categoryName}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-500 truncate max-w-xs font-medium" title="${r.description}">${r.description || '-'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-bold ${isExp ? 'text-danger' : 'text-success'}">
+                        ${isExp ? '-' : '+'}$${r.amount.toLocaleString()}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button onclick="deleteRecord('${r.id}')" class="text-gray-300 hover:text-red-500 transition-colors p-2 rounded-full hover:bg-red-50 group-hover:text-gray-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+
+        function updateDashboard(data) {
+            const now = new Date();
+            const cm = now.getMonth(), cy = now.getFullYear();
+            let inc = 0, exp = 0;
+            data.forEach(r => {
+                const d = new Date(r.date);
+                if (d.getMonth() === cm && d.getFullYear() === cy) {
+                    if (r.type === 'income') inc += r.amount; else exp += r.amount;
+                }
+            });
+            document.getElementById('dash-income').textContent = `$${inc.toLocaleString()}`;
+            document.getElementById('dash-expense').textContent = `$${exp.toLocaleString()}`;
+            const sur = inc - exp;
+            const surEl = document.getElementById('dash-surplus');
+            surEl.textContent = `$${sur.toLocaleString()}`;
+            surEl.className = `mt-2 text-3xl font-bold tracking-tight ${sur < 0 ? 'text-danger' : 'text-success'}`;
+        }
+
+
+        function analyzeHabits(data) {
+            const now = new Date();
+            const cm = now.getMonth(), cy = now.getFullYear();
+            const mExp = data.filter(r => r.type === 'expense' && new Date(r.date).getMonth() === cm && new Date(r.date).getFullYear() === cy);
+            const totalExp = mExp.reduce((s, r) => s + r.amount, 0);
+            const mInc = data.filter(r => r.type === 'income' && new Date(r.date).getMonth() === cm && new Date(r.date).getFullYear() === cy).reduce((s, r) => s + r.amount, 0);
+           
+            const catTotals = {};
+            mExp.forEach(r => catTotals[r.categoryId] = (catTotals[r.categoryId] || 0) + r.amount);
+           
+            const alerts = [];
+            if (mInc > 0 && totalExp > mInc) alerts.push(`⚠️ <strong>赤字警報</strong>：本月支出已超過收入！`);
+            else if (mInc > 0 && totalExp > mInc * 0.8) alerts.push(`⚠️ <strong>預算緊繃</strong>：支出已達收入 80%。`);
+           
+            const fun = (catTotals['entertainment'] || 0) + (catTotals['shopping'] || 0);
+            if (totalExp > 0 && (fun / totalExp) > 0.3) alerts.push(`🛍️ <strong>享樂主義</strong>：娛樂購物佔 ${Math.round(fun/totalExp*100)}%。`);
+           
+            const box = document.getElementById('habit-alert-box');
+            if (alerts.length > 0) {
+                document.getElementById('habit-alert-content').innerHTML = alerts.map(a => `<p>${a}</p>`).join('');
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+
+        function generateReports(data) {
+            const now = new Date();
+            const getW = (d) => {
+                const t = new Date(d); const day = t.getDay() || 7;
+                if (day !== 1) t.setHours(-24 * (day - 1));
+                t.setHours(0,0,0,0);
+                const e = new Date(t); e.setDate(e.getDate() + 6); e.setHours(23,59,59,999);
+                return { s: t, e: e };
+            };
+            const { s, e } = getW(now);
+           
+            const wExp = data.filter(r => r.type === 'expense' && new Date(r.date) >= s && new Date(r.date) <= e);
+            renderTop3('weekly-top-3', wExp);
+           
+            const mExp = data.filter(r => r.type === 'expense' && new Date(r.date).getMonth() === now.getMonth() && new Date(r.date).getFullYear() === now.getFullYear());
+            renderTop3('monthly-top-3', mExp);
+           
+            const yExp = data.filter(r => r.type === 'expense' && new Date(r.date).getFullYear() === now.getFullYear()).reduce((s, r) => s + r.amount, 0);
+            document.getElementById('yearly-expense-total').textContent = `$${yExp.toLocaleString()}`;
+        }
+
+
+        function renderTop3(id, list) {
+            const el = document.getElementById(id);
+            el.innerHTML = '';
+            if (list.length === 0) { el.innerHTML = '<li class="text-gray-400 italic text-xs">尚無資料</li>'; return; }
+           
+            const totals = {};
+            list.forEach(r => totals[r.categoryName] = (totals[r.categoryName] || 0) + r.amount);
+            const sorted = Object.entries(totals).map(([n, a]) => ({ n, a })).sort((a, b) => b.a - a.a).slice(0, 3);
+            const total = list.reduce((s, r) => s + r.amount, 0);
+           
+            sorted.forEach((i, idx) => {
+                const p = Math.round((i.a / total) * 100);
+                el.innerHTML += `<li class="flex justify-between items-center bg-white p-2 rounded-lg border border-gray-100">
+                    <div class="flex items-center"><span class="w-6 h-6 flex items-center justify-center bg-gray-50 text-xs font-bold rounded-full mr-3 text-gray-500 border border-gray-100">${idx+1}</span><span class="text-gray-700 font-medium">${i.n}</span></div>
+                    <span class="text-gray-900 font-bold">$${i.a.toLocaleString()} <span class="text-xs text-gray-400 font-normal ml-1">(${p}%)</span></span>
+                </li>`;
+            });
+        }
+    </script>
+</body>
+</html>
+
+
+
